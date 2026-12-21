@@ -24,6 +24,13 @@ jobs:
         with:
           fetch-tags: true
 
+      # The location regexes decide each file's Cache-Control header, and one that misses a file
+      # only makes a site slower, so run the image and ask it
+      - name: Check the cache headers
+        run: |
+          docker build -t vshn-nginx:test .
+          sh test/cache-headers.sh vshn-nginx:test
+
       # The image is released as <nginx-version>.<revision>, like vshn/antora, so a change to
       # default.conf gets its own release instead of overwriting the tag of the nginx version it
       # happens to sit on. Bump REVISION when the config changes and the nginx version has not.

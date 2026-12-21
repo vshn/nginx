@@ -5,7 +5,9 @@
 set -eu
 IMAGE=${1:-vshn-nginx:test}
 SITE=$(mktemp -d)
-trap 'docker rm -f cache-headers-test >/dev/null 2>&1; rm -rf "$SITE"' EXIT
+CID=
+# remove only the container this run created, never one that happens to share a name
+trap '[ -z "$CID" ] || docker rm -f "$CID" >/dev/null 2>&1; rm -rf "$SITE"' EXIT
 mkdir -p "$SITE/_/css" "$SITE/_/font" "$SITE/pagefind/index" "$SITE/pagefind/fragment" "$SITE/pagefind/filter"
 for f in index.html _/css/site-61dfda19.css _/font/roboto.woff2 \
   pagefind/index/en_1a2b3c4.pf_index pagefind/fragment/en_5d6e7f8.pf_fragment \
@@ -14,9 +16,9 @@ for f in index.html _/css/site-61dfda19.css _/font/roboto.woff2 \
   echo x > "$SITE/$f"
 done
 chmod -R a+rX "$SITE"
-docker run -d --name cache-headers-test -p 127.0.0.1::8080 -v "$SITE:/usr/share/nginx/html:ro" "$IMAGE" >/dev/null
+CID=$(docker run -d -p 127.0.0.1::8080 -v "$SITE:/usr/share/nginx/html:ro" "$IMAGE")
 # a free port Docker picked, so the test never talks to something else listening on the host
-URL=http://$(docker port cache-headers-test 8080/tcp | head -1)
+URL=http://$(docker port "$CID" 8080/tcp | head -1)
 i=0; until curl -fs -o /dev/null $URL/index.html; do i=$((i+1)); [ $i -lt 20 ] || exit 1; sleep 0.5; done
 
 fail=0
